@@ -45,7 +45,7 @@ func (s *SAllocator) Alloc(number_of_bytes uint) (int, error) {
 	curr := s.head
 	for curr != nil {
 		if curr.Free && curr.Size >= number_of_bytes {
-			// remainder of what we have after we share
+			// remainder of what we have after we share memory
 			rem := curr.Size - number_of_bytes
 			// if rem is 0 then use the whole block
 			// else rem is not 0 then we can split this block to the next
@@ -61,9 +61,30 @@ func (s *SAllocator) Alloc(number_of_bytes uint) (int, error) {
 		}
 		curr = curr.Next
 	}
-
 	return -1, fmt.Errorf("Invalid memory request of %d bytes was not found ", number_of_bytes)
+}
 
+func (s *SAllocator) DeAlloc(offset uint) error {
+	curr := s.head
+	for curr != nil {
+		if !curr.Free && curr.Offset == int(offset) {
+			for curr.Next != nil && curr.Next.Free {
+				// we need to delete the next node
+				// update the size of this node
+				s.deleteNode(curr, curr.Next)
+			}
+			for curr.Prev != nil && curr.Prev.Free {
+				// move to that node and delete the current node im on
+				curr = curr.Prev
+				s.deleteNode(curr, curr.Next)
+			}
+			curr.Free = true
+			return nil
+		}
+		curr = curr.Next
+	}
+
+	return fmt.Errorf("no allocated block found at offset %d", offset)
 }
 
 func (s *SAllocator) createNewNode(next, prev *MemBlock, newSize, offset uint) {
@@ -82,17 +103,41 @@ func (s *SAllocator) createNewNode(next, prev *MemBlock, newSize, offset uint) {
 	}
 }
 
-func (s *SAllocator) SplitMemBlock() {
-
-}
-
-func (s *SAllocator) DeAlloc() {
-
+func (s *SAllocator) deleteNode(prev, curr *MemBlock) {
+	nxt := curr.Next
+	if prev != nil {
+		prev.Size += curr.Size
+		prev.Next = nxt
+	}
+	if nxt != nil {
+		nxt.Prev = prev
+	}
 }
 
 func (s *SAllocator) TearDown() {
-
+	s.head = &MemBlock{
+		Offset: 0,
+		Size:   uint(len(s.arena)),
+		Free:   true,
+	}
 }
-
 func main() {
+	sa := InitAllocator(1024)
+
+	offset, err := sa.Alloc(100)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Printf("Allocated at offset %d\n", offset)
+
+	err = sa.DeAlloc(uint(offset))
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	fmt.Printf("Deallocated offset %d\n", offset)
+
+	sa.TearDown()
+	fmt.Println("Allocator reset")
 }
