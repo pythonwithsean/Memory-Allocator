@@ -48,7 +48,7 @@ Building a free list allocator, splitting allocator to allow for variable size a
 4. Check prev block — if free, merge current into it
 5. Merge by address adjacency, not list order
 
-## 6. Zeroing contract (memory contents on free / alloc)
+## 5. Zeroing contract (memory contents on free / alloc)
 
 - **Not the allocator's job** to zero memory on `free` or `alloc`
 - After `free`: user must not touch the memory — if they do, it's a use-after-free bug
@@ -57,3 +57,53 @@ Building a free list allocator, splitting allocator to allow for variable size a
 - This matches the `malloc` standard contract
 - Zeroing on free would be O(n) overhead and defeats the purpose of a fast allocator
 - If zeroed memory is needed, the caller does it explicitly or uses `calloc`
+
+## 6. Allocation strategies
+
+### First Fit (what we built)
+
+Walk the list and take the first free block that is big enough.
+
+```
+[50][100][200]
+
+Request 80 → [50][used][200]
+```
+
+Fast because you stop at the first match.
+
+### Best Fit
+
+Walk the entire list and pick the smallest free block that fits.
+
+```
+[500][90][200]
+
+Request 80 → [500][used][200]
+```
+
+Picks 90 over 500 and 200 — minimizes waste per block, but slower (full scan).
+
+### Worst Fit
+
+Take the largest free block.
+
+```
+[50][100][200]
+
+Request 80 → [50][100][used(80)+free(120)]
+```
+
+Leaves the biggest remainder, which can help with fragmentation in some workloads.
+
+## 7. What I now understand about allocators
+
+- An **arena** is just a `[]byte` — the allocator manages slices of it
+- **Metadata** (`MemBlock` with offset, size, free flag) lives separately from the arena
+- A **free list** tracks which chunks are available using a linked list
+- **Splitting** divides a block when the request is smaller than the block
+- **Coalescing** merges adjacent free blocks back together to avoid fragmentation
+- **First-fit** is the simplest allocation strategy
+- Offsets into the arena work because we never move blocks (no compaction)
+- Freeing does not return memory to the OS — the arena is fixed
+- The caller is responsible for initializing memory — the allocator does not zero

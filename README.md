@@ -4,6 +4,15 @@ A simple free-list memory allocator in Go.
 
 Uses a fixed byte arena and a doubly-linked list of `MemBlock` nodes. Supports variable-size allocations (first-fit), splitting, coalescing, and full teardown.
 
+## Allocation strategy
+
+This allocator uses **First Fit**: it walks the free list from the head and picks the first block that is large enough. It is the simplest strategy and the fastest in the common case.
+
+Other common strategies:
+
+**Best Fit**: scan the entire list and pick the smallest block that fits the request. Minimizes per-block waste but requires a full list scan.
+**Worst Fit**: pick the largest block. Leaves the biggest remainder, which can reduce fragmentation in some workloads.
+
 ## Usage
 
 ```go
@@ -32,3 +41,13 @@ func main() {
     sa.TearDown()
 }
 ```
+
+## Future research
+
+- Alignment: 8-byte / 16-byte boundaries
+- Fragmentation analysis
+- Segregated free lists: size classes
+- Slab allocators
+- Thread safety: locks / lock-free
+- Requesting memory from the OS: mmap / sbrk
+- Best Fit / Worst Fit strategies
